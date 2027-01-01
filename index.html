@@ -52,6 +52,13 @@ details{margin:10px 0}summary{cursor:pointer;font-size:14px;line-height:2;paddin
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 .read .math,.item .math{max-width:100%}.item .grow{overflow-wrap:anywhere}.home .app{color:var(--ink)}.dark .app{text-shadow:0 1px 4px #101817}.sheet .math{vertical-align:middle}
+footer nav{display:flex;padding:5px 10px 4px;border-top:1px solid var(--line);background:var(--bg)}
+footer nav button{display:flex;flex:1;flex-direction:column;font-size:13px;gap:4px;min-height:52px;padding:6px 0;color:var(--sub)}
+footer nav .active{color:var(--color);background:var(--wash)}
+.controls{padding:9px 18px;background:var(--panel);border-top:1px solid var(--line)}
+.controls button{min-height:46px;font-size:16px}
+.question{margin-top:5px;padding:17px}.question h2{margin:3px 0 19px;font-size:1.13em}.question .choice{padding:14px;margin:11px 0}
+@media(max-width:550px){footer nav{padding-bottom:10px}}
 </style></head><body>
 <div id="phone">
 <div id="wall"></div><div id="status"></div><header></header>
@@ -235,13 +242,21 @@ function home(){
 }
 function dash(){
  const s=totals(key),r=rec()
- const shortcut=(a,i,t,sub,v)=>btn(a,'<span>'+t+small(sub)+'</span>',i,'',v)
- return '<div class="hero">'+spread(small('考试倒计时')+'<span id="count">'+countdown(key)+'</span>')+'<h1>'+esc(data().name)+'</h1>'+small(exam(key))+rule+
- spread('<b>今日新学 '+s.h.new+' / '+r.goal+'</b>'+small('到期 '+s.due+' 张'))+progress(s.h.new,Math.max(s.h.new,r.goal))+'<div class="row mt">'+btn('learn','今日复习','play','primary','today')+btn('learn',r.last?'上次续背':'随机抽背',r.last?'redo':'shuffle','gray',r.last?'resume':'random')+'</div></div>'+
- '<div class="grid">'+shortcut('browse','book','章节手册',s.n+' 张知识卡','')+shortcut('bank','quiz','客观题库',data().questions.length+' 道题','')+shortcut('learn','time','考前优先','必背与重点','考前')+shortcut('browse','star','我的收藏',s.star+' 张','收藏')+shortcut('browse','pin','顽固卡',s.hard+' 张反复遗忘','顽固')+shortcut('bank','redo','错题重练',s.wrong+' 道待订正','wrong')+'</div>'+
- (key==='gw'?section('语言与术语')+language()+btn('browse','专业术语卡','book','link wide','术语'):'')+
- section('专项回顾')+'<div class="row">'+btn('learn','公式与条件','','soft','公式')+btn('learn','易混辨析','','soft','辨析')+'</div>'+
- section('章节目录')+chapterList()+gap+small('A 教师明确划定　B 作业或例题依据　C 补充整理。复习优先级是备考建议。')
+ return '<div class="hero">'+spread('<h2>知识卡片</h2>'+small('已学 '+s.seen+' / '+s.n))+progress(s.seen,s.n)+
+ '<div class="row mt">'+btn('learn','今日复习','play','primary','today')+btn('learn',r.last?'上次续背':'随机抽背',r.last?'redo':'shuffle','gray',r.last?'resume':'random')+'</div></div>'+
+ (key==='gw'?language()+gap:'')+'<div class="flow">'+btn('browse','全部卡片','book','soft')+btn('browse','收藏 '+s.star,'star','soft','收藏')+btn('browse','顽固 '+s.hard,'pin','soft','顽固')+(key==='gw'?btn('browse','术语','','soft','术语'):'')+'</div>'+
+ '<details><summary>专项复习</summary><div class="flow">'+['考前','公式','辨析'].map(v=>btn('learn',v,'','gray',v)).join('')+'</div></details>'+chapterList()
+}
+function review(){
+ const a=data().questions.filter(q=>rec().quiz[q.id]?.wrong)
+ const g=a.filter(q=>rec().quiz[q.id].guessed).length
+ if(!a.length)return empty('<h2>暂时没有错题</h2><p class="mt">答错的题和你标记的「蒙对了」都会放在这里。</p>'+btn('nav','去做题','play','primary','quiz'))
+ return '<div class="hero"><h2>'+a.length+' 道待复习</h2><p class="mt">答错 '+(a.length-g)+' 道　·　蒙对 '+g+' 道</p>'+btn('practice','开始复习','redo','primary wide mt')+(g&&g<a.length?btn('guesses','只练蒙对的题','','link wide'):'')+'</div>'+list(a.map(q=>item('practice',math(q.stem),types[q.type]+' · '+(rec().quiz[q.id].guessed?'蒙对了':'答错了'),q.id)))
+}
+function tabs(){
+ const selected=page==='quiz'?quiz.review?'review':'quiz':page==='review'?'review':['dash','browse'].includes(page)?'dash':'quiz'
+ const n=totals(key).wrong
+ return '<nav>'+[['quiz','做题','quiz'],['review','错题复习'+(n?' · '+n:''),'redo'],['dash','知识卡片','cards']].map(([v,t,i])=>btn('nav',t,i,v===selected?'active':'',v)).join('')+'</nav>'
 }
 function chapterList(){return list(data().chapters.map(ch=>{
  const cs=data().cards.filter(c=>c.chapter===ch.id),s=cs.filter(c=>mark(c).level===4).length
@@ -251,7 +266,7 @@ function filters(q=false){
  const f=(id,vals,cl)=>select(id,vals,filter[id]||'',vals[''],cl)
  return '<div class="filters"><input id="find" type="search" aria-label="全文搜索" placeholder="搜索题干、答案、关键词或出处" value="'+esc(search)+'">'+f('ch',Object.fromEntries([['','全部章节'],...data().chapters.map(c=>[c.id,c.title])]),'full')+
  f('pr',choices(levels,'复习优先级'))+f('level',choices(labels,'掌握程度'))+f('ev',choices(['A','B','C','待核'],'证据等级'))+f('group',choices(['到期','收藏','顽固','考前','公式','辨析',...(key==='gw'?['术语']:[])],'专项筛选'))+
- (q?f('kind',{'':'全部题型',...types})+f('wrong',{'':'所有题目',yes:'只看错题'})+f('topic',Object.fromEntries([['','全部考点'],...data().cards.filter(c=>data().questions.some(q=>q.card===c.id)).map(c=>[c.id,c.title])]),'full'):'')+'</div>'
+ (q?f('kind',{'':'全部题型',...types})+f('topic',Object.fromEntries([['','全部考点'],...data().cards.filter(c=>data().questions.some(q=>q.card===c.id)).map(c=>[c.id,c.title])]),'full'):'')+'</div>'
 }
 function language(){return '<div class="filters">'+pick('lang',langs,rec().lang,'语言','full')+'</div>'}
 function browse(q){
@@ -260,7 +275,7 @@ function browse(q){
 function results(q){
  let a=q?matchQuiz():filtered()
  return spread(small(a.length+(q?' 道题':' 张卡'))+btn('clear','清空筛选','','link'))+(!a.length?empty('当前条件下没有内容。'):(q?btn('practice','开始练习','play','primary wide',''):'<div class="row">'+btn('learn','按序背诵','cards','primary','selected')+btn('learn','随机抽背','shuffle','soft','mix')+'</div>')+gap+
- list(a.map(c=>q?item('practice',math(c.stem),types[c.type]+' · '+(rec().quiz[c.id]?.wrong?'待订正':rec().quiz[c.id]?'已答':'未答'),c.id):
+ list(a.map(c=>q?item('practice',math(c.stem),types[c.type]+' · '+(rec().quiz[c.id]?.guessed?'蒙对了':rec().quiz[c.id]?.wrong?'待订正':rec().quiz[c.id]?'已答':'未答'),c.id):
  item('detail',math(key==='gw'&&['英文','英译中'].includes(rec().lang)?c.en.title:c.title),[c.priority,c.evidence+' 级',labels[mark(c).level],mark(c).star?'已收藏':''].filter(Boolean).join(' · '),c.id))))
 }
 function star(c){return btn('star','','star','round '+(mark(c).star?'accent filled':''),c.id,mark(c).star?'取消收藏':'收藏')}
@@ -302,11 +317,11 @@ function finish(a,b){return '<div class="hero"><h2>'+a+'</h2><p class="mt">'+b+'
 const abc=i=>'ABCDEFGHJKLMN'[i]
 function quizView(){
  const z=quiz,q=z.q
- if(!q)return finish('本轮答对 '+z.correct+' / '+z.done,'本轮正确率 '+pct(z.correct,z.done)+'，错题本还有 '+totals(key).wrong+' 道。')+btn('bank','只练错题','redo','wide soft','wrong')
+ if(!q)return '<div class="hero"><h2>本轮答对 '+z.correct+' / '+z.done+'</h2><p>其中蒙对 '+z.guesses+' 道，错题本还有 '+totals(key).wrong+' 道。</p></div>'+btn('again','再练一组','play','wide primary')
  const res=z.doneOne,correct=q.answer.every(i=>z.sel.includes(i))&&z.sel.length===q.answer.length
- return spread(tag(types[q.type],true)+small('第 '+(z.i+1)+' / '+z.ids.length+' 题'))+progress(z.i,z.ids.length)+gap+'<article class="sheet read"><h2>'+math(q.stem)+'</h2>'+
+ return spread(tag(types[q.type],true)+small('第 '+(z.i+1)+' / '+z.ids.length+' 题'))+progress(z.i,z.ids.length)+gap+'<article class="sheet read question"><h2>'+math(q.stem)+'</h2>'+
  z.order.map((j,i)=>btn('pick','<i>'+abc(i)+'</i><span>'+math(q.options[j])+'</span>','','choice '+(res?(q.answer.includes(j)?'ok':z.sel.includes(j)?'no':''):z.sel.includes(j)?'chosen':''),j)).join('')+
- (res?'<div class="result '+(correct?'good':'bad')+'">'+(correct?'答对了':'已收进错题本')+'　答案 '+z.order.map((j,i)=>q.answer.includes(j)?abc(i):'').join('')+'　所选 '+z.order.map((j,i)=>z.sel.includes(j)?abc(i):'').join('')+'</div>'+
+ (res?'<div class="result '+(correct?'good':'bad')+'">'+(correct?(z.guessed?'蒙对 · 已加错题':'答对了'):'已收进错题本')+'　答案 '+z.order.map((j,i)=>q.answer.includes(j)?abc(i):'').join('')+'　所选 '+z.order.map((j,i)=>z.sel.includes(j)?abc(i):'').join('')+'</div>'+
  z.order.map((j,i)=>'<div class="pt"><span class="idx">'+abc(i)+'</span><span>'+math(q.reasons[j])+'</span></div>').join('')+btn('detail','回看 · '+math(card(q.card).title),'book','soft wide mt',q.card):small(q.type==='multi'?'可选多项，选完后提交。':'点击选项后即时批改。'))+'</article>'
 }
 function stats(){
@@ -323,7 +338,7 @@ function settings(){
  section('学习记录')+list([item('backup','导出进度备份','所有学科的自评、收藏、错题和历史','','download'),item('restore','校验并恢复备份','恢复前可预览范围，确认后才替换','','upload')])+gap+small('仅保存在当前浏览器。换手机、改文件路径、清理缓存或升级前，请先导出。私密浏览可能无法保留进度。')+
  section('离线课程库')+btn('import','导入单科 JSON','upload','primary wide')+gap+
  list(codes.map(k=>item('export',esc(db[k].name),db[k].cards.length+' 卡 · '+db[k].questions.length+' 题 · 导出当前库',k,'download')))+codes.filter(k=>db[k]!==built[k]).map(k=>btn('resetLib','恢复内置 · '+info[k][0],'redo','link wide',k)).join('')+
- section('怎样复习')+box('<p>今日复习先看已到期的卡，再补每日新卡。自评按 5 分钟、30 分钟、12 小时、1 天起步，记牢后逐步延长，最晚排在开考前。两次低档自评会进入顽固卡，掌握后移出。</p><p class="mt">题目均为学习练习，客观题答错自动记入错题本，答对移出。考试信息取自交接记录，按北京时间显示，请以最新通知为准。</p>')
+ section('怎样复习')+box('<p>今日复习先看已到期的卡，再补每日新卡。自评按 5 分钟、30 分钟、12 小时、1 天起步，记牢后逐步延长，最晚排在开考前。两次低档自评会进入顽固卡，掌握后移出。</p><p class="mt">题目均为学习练习，答错自动收录，答对后若没把握，点「蒙对了」加入错题复习。下次独立答对自动移出。考试信息取自交接记录，按北京时间显示，请以最新通知为准。</p>')
 }
 
 let toastTimer;
@@ -344,11 +359,18 @@ function go(p,opts={}){
 }
 function back(){const prev=stack.pop();if(!prev)return goHome();({key,page,filter,search,detail,session,quiz,focusMode}=prev);render(prev.y)}
 function goHome(){stack=[];page='home';key='';focusMode=false;render()}
-function openCourse(k,p='dash',f={}){
+let activeDrill=null
+function openCourse(k,p='quiz'){
  if(!codes.includes(k))return
- if(state[k].last){prefs.last=k;write(PREF,JSON.stringify(prefs))}
- stack=[{page:'home',key:'',filter:{},search:'',focusMode:false,y:0}];key=k;page='dash';filter={};search='';focusMode=false;
- if(p!=='dash')go(p,{filter:f});else render()
+ key=k;activeDrill=null;switchTab(p)
+}
+function switchTab(v){
+ if(page==='quiz'&&quiz&&!quiz.review&&quiz.subject===key&&quiz.q)activeDrill=quiz
+ stack=[];filter={};search='';focusMode=false;page=v
+ if(v==='quiz'){
+  if(activeDrill?.q&&activeDrill.subject===key){quiz=activeDrill;render()}
+  else practice('',true)
+ }else render()
 }
 function render(y=0){
  document.body.classList.toggle('dark',prefs.dark);document.body.classList.toggle('large',prefs.large)
@@ -356,8 +378,8 @@ function render(y=0){
  root.style.setProperty('--color',key?info[key][prefs.dark?6:5]:prefs.dark?'#afe2cc':'#286556')
  root.style.setProperty('--tint',key?info[key][6]:'#acdecb')
  paintWall()
- const title={dash:key&&info[key][0],settings:'设置与备份',schedule:'考试安排',browse:'章节手册',bank:'客观题库',detail:'知识点',study:'专注背诵',quiz:'逐题练习',stats:'学习进度'}[page]
- head.innerHTML=page==='home'?'':btn('back','','back','round','','返回')+'<strong>'+esc(title)+'</strong>'+(['study','quiz'].includes(page)?btn('focus','',focusMode?'close':'focus','round','','切换专注模式'):'')+btn('home','','home','round','','桌面')
+ const title={dash:key&&info[key][0],settings:'设置与备份',schedule:'考试安排',browse:'章节手册',bank:'选题练习',review:info[key]?.[0],detail:'知识点',study:'专注背诵',quiz:info[key]?.[0],stats:'学习进度'}[page]
+ head.innerHTML=page==='home'?'':btn('back','','back','round','','返回')+'<strong>'+esc(title)+'</strong>'+(page==='quiz'&&!quiz.review&&!focusMode?btn('choose','选题','','soft'):'')+(['dash','review'].includes(page)?btn('stats','','bars','round','','学习进度'):'')+(['study','quiz'].includes(page)?btn('focus','',focusMode?'close':'focus','round','','切换专注模式'):'')+btn('home','','home','round','','桌面')
  main.className=page==='home'?'home':''
  let content
  switch(page){
@@ -365,6 +387,7 @@ function render(y=0){
   case 'settings':content=settings();break
   case 'schedule':content=gap+codes.map(k=>btn('open','<div class="grow">'+spread('<b>'+esc(db[k].name)+'</b><span>'+countdown(k)+'</span>')+small(exam(k))+'</div>','','wide box left',k)).join('')+small('北京时间 · 2027 年 1 月，日期按交接确认，时间和考场见旧计划，请以教务最新通知为准。');break
   case 'dash':content=dash();break
+  case 'review':content=review();break
   case 'browse':case 'bank':content=browse(page==='bank');break
   case 'detail':content=detailView();break
   case 'study':content=studyView();break
@@ -373,16 +396,20 @@ function render(y=0){
  }
  main.innerHTML=(warning?'<div class="bad result">'+esc(warning)+'</div>':'')+content
  foot.className='';foot.innerHTML=''
- if(['dash','browse','bank','stats'].includes(page)){
-  foot.className='nav'
-  foot.innerHTML=[['dash','课程','home'],['browse','手册','book'],['bank','题库','quiz'],['stats','进度','bars']].map(([p,t,i])=>btn('nav',t,i,page===p?'active':'',p)).join('')
+ if(['dash','browse','bank','review'].includes(page)){
+  foot.innerHTML=tabs()
  }else if(page==='study'&&session.i<session.ids.length){
   foot.className='actions'
   foot.innerHTML=(session.open?'<div class="rating">'+labels.slice(1).map((t,i)=>btn('rate',t,'','',i+1)).join('')+'</div>':'<div class="row">'+btn('prev','上一张','back','gray')+btn('flip','翻面','','primary')+btn('skip','跳过','next','gray')+'</div>')
  }else if(page==='detail'){
   foot.className='actions';foot.innerHTML='<div class="row">'+btn('learn','从这张背','cards','primary','here')+(data().questions.some(q=>q.card===detail)?btn('topic','关联题','quiz','soft',detail):'')+'</div>'
- }else if(page==='quiz'&&quiz.q){
-  foot.className='actions';foot.innerHTML=quiz.doneOne?btn('next',quiz.i===quiz.ids.length-1?'本轮小结':'下一题','next','wide primary'):quiz.q.type==='multi'?btn('submit','确认选择','check','primary wide'):small('本轮已答 '+quiz.done+' 题　答对 '+quiz.correct+' 题')
+ }else if(page==='quiz'){
+  const z=quiz
+  if(z.q&&(z.doneOne||z.q.type==='multi')){
+   const controls=z.doneOne?((z.good?btn('guess',z.guessed?'撤销蒙对':'蒙对了',z.guessed?'check':'pin',z.guessed?'soft':'gray'):'')+btn('next',z.i===z.ids.length-1?'本轮小结':'下一题','next','primary')):btn('submit','确认选择','check','primary')
+   foot.innerHTML='<div class="row controls">'+controls+'</div>'
+  }
+  if(!focusMode)foot.innerHTML+=tabs()
  }
  updateTime();main.scrollTop=y
 }
@@ -414,16 +441,22 @@ function step(n){
  if(session.i+n<0)return toast('已是第一张')
  session.i+=n;session.open=false;session.revealed=0;remember();render()
 }
-function practice(id){
+function practice(id,quick=false,guesses=false){
  let a=matchQuiz()
  if(prefs.shuffle)a=shuffle(a)
+ if(page==='review')a=a.filter(q=>rec().quiz[q.id]?.wrong&&(!guesses||rec().quiz[q.id]?.guessed))
+ if(quick){
+  const weight=q=>(rec().quiz[q.id]?.total||0)
+  a.sort((a,b)=>weight(a)-weight(b))
+  a=a.slice(0,10).sort((a,b)=>({tf:0,single:1,multi:2}[a.type]-{tf:0,single:1,multi:2}[b.type]))
+ }
  if(id)a.sort((a,b)=>Number(b.id===id)-Number(a.id===id))
  if(!a.length)return toast('当前没有符合条件的题目')
- stack.push({page,key,filter:{...filter},search,detail,session,quiz,focusMode,y:main.scrollTop})
- quiz={ids:a.map(q=>q.id),i:0,done:0,correct:0};page='quiz';newQuestion()
+ if(!quick)stack.push({page,key,filter:{...filter},search,detail,session,quiz,focusMode,y:main.scrollTop})
+ quiz={subject:key,review:page==='review',guesses:0,ids:a.map(q=>q.id),i:0,done:0,correct:0};page='quiz';newQuestion()
 }
 function newQuestion(){
- const z=quiz,q=data().questions.find(q=>q.id===z.ids[z.i]);z.q=q;z.sel=[];z.doneOne=false;
+ const z=quiz,q=data().questions.find(q=>q.id===z.ids[z.i]);z.q=q;z.sel=[];z.doneOne=false;z.good=false;z.guessed=false;
  if(q){const ids=q.options.map((_,i)=>i);z.order=prefs.shuffle&&q.shuffle!==false&&q.type!=='tf'?shuffle(ids):ids}
  render()
 }
@@ -433,7 +466,8 @@ function submit(){
  if(!z.sel.length)return toast('请先选择答案')
  const good=q.answer.length===z.sel.length&&q.answer.every(x=>z.sel.includes(x))
  const r=rec().quiz[q.id]??={total:0,right:0,wrong:false}
- const h=daily();r.total++;r.right+=+good;r.wrong=!good;h.total++;h.right+=+good;z.done++;z.correct+=+good;z.doneOne=true;save();render(main.scrollTop)
+ if(z.review&&activeDrill?.q?.id===q.id&&activeDrill.doneOne){activeDrill.i++;activeDrill.q=null;activeDrill=null}
+ const h=daily();r.total++;r.right+=+good;r.wrong=!good;r.guessed=false;z.good=good;h.total++;h.right+=+good;z.done++;z.correct+=+good;z.doneOne=true;save();render(main.scrollTop)
 }
 function download(name,o){
  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(o,null,2)],{type:'application/json'}))
@@ -480,10 +514,22 @@ root.addEventListener('click',async e=>{
  case 'home':goHome();break
  case 'back':back();break
  case 'open':openCourse(v);break
- case 'nav':openCourse(key,v);break
+ case 'nav':switchTab(v);break
+ case 'choose':go('bank',{filter:{}});break
+ case 'stats':go('stats');break
+ case 'guesses':practice('',false,true);break
+ case 'again':activeDrill=null;quiz=null;switchTab('quiz');break
+ case 'guess':{
+  const z=quiz
+  if(!z?.doneOne||!z.good)return
+  z.guessed=!z.guessed;z.guesses+=z.guessed?1:-1
+  const r=rec().quiz[z.q.id]
+  r.guessed=z.guessed;r.wrong=z.guessed
+  save();render(main.scrollTop);break
+ }
  case 'resume':{
   let k=localStorageSafeLast()||codes.find(k=>state[k].last)||codes.find(k=>start(k)>Date.now())||codes[0]
-  openCourse(k);if(rec().last)study('resume');break
+  openCourse(k,rec().last?'dash':'quiz');if(rec().last)study('resume');break
  }
  case 'focus':focusMode=!focusMode;render(main.scrollTop);break
  case 'settings':case 'schedule':go(a);break
